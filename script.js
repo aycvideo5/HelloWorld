@@ -1,4 +1,4 @@
-console.log("JavaScript loaded!");
+
 const satellites = [
     "International Space Station",
     "Hubble Space Telescope",

@@ -1,0 +1,20 @@
+
+name: Update Satellite Database
+
+on:
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check API secret
+        env:
+          KEEPTRACK_API_KEY: ${{ secrets.KEEPTRACK_API_KEY }}
+        run: |
+          if [ -z "$KEEPTRACK_API_KEY" ]; then
+            echo "API key is missing"
+            exit 1
+          fi
+          echo "API key configured successfully"
