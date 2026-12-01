@@ -1,4 +1,3 @@
-
 const satellites = [
     "International Space Station",
     "Hubble Space Telescope",
@@ -11,6 +10,7 @@ const satellites = [
 const button = document.getElementById("roulette");
 const result = document.getElementById("result");
 
+// Satellite Roulette
 button.addEventListener("click", function() {
     const random = Math.floor(Math.random() * satellites.length);
     result.textContent = satellites[random];
