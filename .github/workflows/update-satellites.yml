@@ -1,20 +1,26 @@
 
-name: Update Satellite Database
+name: SatSearch API Integration
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  update:
+  api-test:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check API secret
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run SatSearch API test
         env:
           KEEPTRACK_API_KEY: ${{ secrets.KEEPTRACK_API_KEY }}
-        run: |
-          if [ -z "$KEEPTRACK_API_KEY" ]; then
-            echo "API key is missing"
-            exit 1
-          fi
-          echo "API key configured successfully"
+        run: node api.js
