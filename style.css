@@ -1,7 +1,6 @@
 
 :root {
     color-scheme: dark;
-
     --bg: #080c16;
     --sidebar: #0d1320;
     --panel: #121b2b;
@@ -48,6 +47,10 @@ h1, h2, h3 {
 
 a {
     color: var(--accent);
+}
+
+[hidden] {
+    display: none !important;
 }
 
 /* SIDEBAR */
@@ -184,6 +187,24 @@ a {
     margin-bottom: 0;
 }
 
+#status.loading::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    margin-right: 8px;
+    animation: spin .8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .page {
     display: none;
 }
@@ -194,8 +215,15 @@ a {
 }
 
 @keyframes appear {
-    from { opacity: .6; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: .6;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .page-heading {
@@ -225,11 +253,13 @@ a {
     padding: 35px;
     gap: 20px;
     margin: 24px 0;
+
     background: radial-gradient(
         ellipse at 90% 30%,
         #29395e,
         #131c2d 60%
     );
+
     border: 1px solid var(--border);
     border-radius: 18px;
     overflow: hidden;
@@ -258,12 +288,14 @@ em {
     width: 125px;
     aspect-ratio: 1;
     border-radius: 50%;
+
     background: radial-gradient(
         circle at 30% 25%,
         #9ab5e8,
         #344d7c 45%,
         #0b1225 75%
     );
+
     box-shadow: 0 0 60px #818cf855;
 }
 
@@ -275,9 +307,17 @@ em {
     border-radius: 50%;
 }
 
-.ring1 { transform: rotate(-25deg); }
-.ring2 { transform: rotate(45deg); }
-.ring3 { transform: rotate(80deg); }
+.ring1 {
+    transform: rotate(-25deg);
+}
+
+.ring2 {
+    transform: rotate(45deg);
+}
+
+.ring3 {
+    transform: rotate(80deg);
+}
 
 /* PANELS */
 
@@ -361,7 +401,9 @@ input, select {
     padding: 11px 13px;
 }
 
-input:focus, select:focus, button:focus-visible {
+input:focus,
+select:focus,
+button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
@@ -426,7 +468,10 @@ input:focus, select:focus, button:focus-visible {
 
 .card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(190px, 1fr)
+    );
     gap: 18px;
 }
 
@@ -435,7 +480,11 @@ input:focus, select:focus, button:focus-visible {
 
     background: linear-gradient(
         160deg,
-        color-mix(in srgb, var(--rarity) 13%, #0b111d),
+        color-mix(
+            in srgb,
+            var(--rarity) 13%,
+            #0b111d
+        ),
         #0b111d 65%
     );
 
@@ -452,16 +501,38 @@ input:focus, select:focus, button:focus-visible {
 
 .collectible:hover {
     transform: translateY(-4px);
+
     box-shadow: 0 4px 22px
-        color-mix(in srgb, var(--rarity) 20%, transparent);
+        color-mix(
+            in srgb,
+            var(--rarity) 20%,
+            transparent
+        );
 }
 
-.common { --rarity: var(--common); }
-.uncommon { --rarity: var(--uncommon); }
-.rare { --rarity: var(--rare); }
-.epic { --rarity: var(--epic); }
-.legendary { --rarity: var(--legendary); }
-.mythic { --rarity: var(--mythic); }
+.common {
+    --rarity: var(--common);
+}
+
+.uncommon {
+    --rarity: var(--uncommon);
+}
+
+.rare {
+    --rarity: var(--rare);
+}
+
+.epic {
+    --rarity: var(--epic);
+}
+
+.legendary {
+    --rarity: var(--legendary);
+}
+
+.mythic {
+    --rarity: var(--mythic);
+}
 
 .card-top {
     display: flex;
@@ -480,11 +551,17 @@ input:focus, select:focus, button:focus-visible {
     display: grid;
     place-items: center;
     border-radius: 8px;
+
     background: radial-gradient(
         ellipse,
-        color-mix(in srgb, var(--rarity) 18%, #0a101b),
+        color-mix(
+            in srgb,
+            var(--rarity) 18%,
+            #0a101b
+        ),
         #080d17 75%
     );
+
     font-size: 48px;
     overflow: hidden;
 }
@@ -545,7 +622,31 @@ input:focus, select:focus, button:focus-visible {
 .legendary,
 .mythic {
     box-shadow: 0 0 14px
-        color-mix(in srgb, var(--rarity) 14%, transparent);
+        color-mix(
+            in srgb,
+            var(--rarity) 14%,
+            transparent
+        );
+}
+
+/* PAGINATION */
+
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 24px 0;
+}
+
+.pagination input {
+    width: 90px;
+}
+
+.pagination span {
+    color: var(--muted);
+    font-size: 13px;
 }
 
 /* INVENTORY PROGRESS */
@@ -676,11 +777,6 @@ dialog::backdrop {
 
 /* OTHER */
 
-#load-more {
-    display: block;
-    margin: 24px auto;
-}
-
 footer {
     margin-top: 35px;
     padding: 25px 0;
@@ -707,7 +803,6 @@ footer {
 }
 
 @media (max-width: 760px) {
-
     .sidebar {
         transform: translateX(-100%);
         transition: transform .2s;
@@ -744,7 +839,10 @@ footer {
     }
 
     .card-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(
+            2,
+            minmax(0, 1fr)
+        );
         gap: 10px;
     }
 

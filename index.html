@@ -5,12 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SatSearch — Mission Control</title>
-    <link rel="stylesheet" href="./style.css?v=4">
+    <link rel="stylesheet" href="./style.css?v=4-stability1">
 </head>
 <body>
 
 <aside class="sidebar" id="sidebar">
-
     <div class="brand">
         <div class="logo">◎</div>
         <div>
@@ -72,17 +71,17 @@
         <span id="connection">Loading catalogue</span>
         <small>SatSearch V0.4</small>
     </div>
-
 </aside>
 
 <main class="main">
 
     <header class="topbar">
         <div class="topbar-left">
-            <button id="menu-toggle" aria-label="Toggle navigation">☰</button>
+            <button id="menu-toggle"
+                aria-expanded="false"
+                aria-label="Toggle navigation">☰</button>
             <span id="page-title">Overview</span>
         </div>
-
         <span class="tag">V0.4</span>
     </header>
 
@@ -91,7 +90,6 @@
     <!-- OVERVIEW -->
 
     <section class="page active" id="overview">
-
         <div class="hero">
             <div>
                 <p class="eyebrow">YOUR JOURNEY BEYOND EARTH</p>
@@ -109,7 +107,6 @@
         </div>
 
         <div class="stats-grid">
-
             <div class="panel stat">
                 <small>CATALOGUE</small>
                 <strong id="total">—</strong>
@@ -133,33 +130,32 @@
                 <strong id="completion">0%</strong>
                 <p>Catalogue collected</p>
             </div>
-
         </div>
 
         <div class="two-columns">
-
             <div class="panel">
                 <p class="eyebrow">TODAY'S FEATURE</p>
                 <h2>Daily Object</h2>
                 <div id="overview-daily"></div>
-                <button class="secondary" data-go="daily">View daily object</button>
+                <button class="secondary" data-go="daily">
+                    View daily object
+                </button>
             </div>
 
             <div class="panel">
                 <p class="eyebrow">YOUR PROGRESS</p>
                 <h2>Recent discoveries</h2>
                 <div id="recent"></div>
-                <button class="secondary" data-go="inventory">Open inventory</button>
+                <button class="secondary" data-go="inventory">
+                    Open inventory
+                </button>
             </div>
-
         </div>
-
     </section>
 
     <!-- ROULETTE -->
 
     <section class="page" id="roulette">
-
         <div class="page-heading">
             <p class="eyebrow">RANDOM DISCOVERY</p>
             <h1>Satellite Roulette</h1>
@@ -167,7 +163,6 @@
         </div>
 
         <div class="panel roulette-panel">
-
             <label for="roulette-filter">Object type</label>
 
             <select id="roulette-filter">
@@ -189,7 +184,6 @@
             </button>
 
             <p id="discovery-message" role="status"></p>
-
         </div>
 
         <div class="panel">
@@ -197,13 +191,11 @@
             <p>Rarity is a fixed collectible classification based on object characteristics.</p>
             <div id="rarity-legend"></div>
         </div>
-
     </section>
 
     <!-- DAILY OBJECT -->
 
     <section class="page" id="daily">
-
         <div class="page-heading">
             <p class="eyebrow">DAILY FEATURE</p>
             <h1>Space Object of the Day</h1>
@@ -213,15 +205,15 @@
         <div class="panel daily-panel">
             <p id="countdown"></p>
             <div id="daily-object">Loading...</div>
-            <button id="claim-daily" disabled>Collect daily card</button>
+            <button id="claim-daily" disabled>
+                Collect daily card
+            </button>
         </div>
-
     </section>
 
     <!-- EXPLORER -->
 
     <section class="page" id="explorer">
-
         <div class="page-heading">
             <p class="eyebrow">SPACE CATALOGUE</p>
             <h1>Explorer</h1>
@@ -229,7 +221,6 @@
         </div>
 
         <div class="panel filters">
-
             <input id="search" type="search"
                 placeholder="Search name, country or NORAD ID">
 
@@ -247,21 +238,16 @@
 
             <input id="search-year" type="number"
                 placeholder="Launch year" min="1957">
-
         </div>
 
         <p id="search-count"></p>
-
         <div class="card-grid" id="search-results"></div>
-
-        <button id="load-more" class="secondary">Load more</button>
-
+        <div id="search-pagination" class="pagination"></div>
     </section>
 
     <!-- STATISTICS -->
 
     <section class="page" id="statistics">
-
         <div class="page-heading">
             <p class="eyebrow">CATALOGUE ANALYTICS</p>
             <h1>Statistics</h1>
@@ -289,13 +275,11 @@
                 <div id="decade-stats"></div>
             </div>
         </div>
-
     </section>
 
     <!-- INVENTORY -->
 
     <section class="page" id="inventory">
-
         <div class="page-heading">
             <p class="eyebrow">ORBITAL COLLECTION</p>
             <h1>Inventory</h1>
@@ -303,7 +287,6 @@
         </div>
 
         <div class="panel">
-
             <div class="collection-progress">
                 <span id="inventory-progress">0 objects collected</span>
                 <span id="inventory-percent">0%</span>
@@ -312,11 +295,9 @@
             <div class="progress-track">
                 <div id="progress-fill"></div>
             </div>
-
         </div>
 
         <div class="panel filters">
-
             <input id="inventory-search" type="search"
                 placeholder="Search your inventory">
 
@@ -330,11 +311,10 @@
                 <option value="name">Name A–Z</option>
                 <option value="oldest">Oldest launch</option>
             </select>
-
         </div>
 
         <div id="inventory-grid" class="card-grid"></div>
-
+        <div id="inventory-pagination" class="pagination"></div>
     </section>
 
     <!-- FAVOURITES -->
@@ -345,7 +325,9 @@
             <h1>Favourites</h1>
             <p>Keep your favourite space objects close.</p>
         </div>
+
         <div id="favorites-grid" class="card-grid"></div>
+        <div id="favorites-pagination" class="pagination"></div>
     </section>
 
     <!-- HISTORY -->
@@ -373,7 +355,6 @@
     <!-- SETTINGS -->
 
     <section class="page" id="settings">
-
         <div class="page-heading">
             <h1>Settings</h1>
             <p>Manage your local collection data.</p>
@@ -397,7 +378,6 @@
             <p>Rarity levels are fictional collectible categories, not scientific classifications.</p>
             <p>The catalogue is a downloaded snapshot, not live tracking data.</p>
         </div>
-
     </section>
 
     <footer>
@@ -419,7 +399,7 @@
     <div id="modal-content"></div>
 </dialog>
 
-<script src="./script.js?v=4"></script>
+<script src="./script.js?v=4-stability1"></script>
 
 </body>
 </html>

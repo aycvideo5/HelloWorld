@@ -1,6 +1,9 @@
 
 "use strict";
 
+// SATSEARCH V0.4
+// PERFORMANCE & STABILITY UPDATE
+
 const $ = id => document.getElementById(id);
 
 const TYPES = {
@@ -27,14 +30,12 @@ const COLORS = {
     Mythic: "#fb7185"
 };
 
-// Selected historical objects
-
 const SPECIAL = {
-    "5": "Mythic",       // Vanguard 1
-    "20580": "Legendary", // Hubble
-    "25544": "Legendary", // ISS
-    "11": "Epic",        // Vanguard 2
-    "29": "Epic"         // TIROS 1
+    "5": "Mythic",
+    "20580": "Legendary",
+    "25544": "Legendary",
+    "11": "Epic",
+    "29": "Epic"
 };
 
 let objects = [];
@@ -46,7 +47,23 @@ let lastDay = -1;
 let current = null;
 let activePage = "overview";
 
-let searchLimit = 48;
+// PERFORMANCE CONFIGURATION
+
+const PAGE_SIZE = 48;
+
+const pages = {
+    search: 1,
+    inventory: 1,
+    favorites: 1
+};
+
+const metadata = new WeakMap();
+
+let statisticsReady = false;
+let rarityCache = null;
+let catalogueReady = false;
+let favoriteSet = new Set();
+let ownedCache = null;
 
 // STORAGE
 
@@ -74,7 +91,9 @@ function normalizeId(id) {
 
 function normalizeList(list) {
     return [...new Set(
-        array(list).map(normalizeId).filter(Boolean)
+        array(list)
+            .map(normalizeId)
+            .filter(Boolean)
     )];
 }
 
@@ -88,13 +107,20 @@ function cleanInventory(data) {
     for (const [key, record] of Object.entries(data)) {
         const id = normalizeId(key);
 
-        if (!id || !record || typeof record !== "object") {
+        if (
+            !id ||
+            !record ||
+            typeof record !== "object"
+        ) {
             continue;
         }
 
         const copies = Math.min(
             1000000,
-            Math.max(1, Math.floor(Number(record.copies) || 1))
+            Math.max(
+                1,
+                Math.floor(Number(record.copies) || 1)
+            )
         );
 
         clean[id] = {
@@ -107,20 +133,32 @@ function cleanInventory(data) {
     return clean;
 }
 
-let inventory = cleanInventory(load("inventory", {}));
-let favorites = normalizeList(load("favorites", []));
-let history = normalizeList(load("history", []));
-let claimed = array(load("claimed", []));
+let inventory = cleanInventory(
+    load("inventory", {})
+);
+
+let favorites = normalizeList(
+    load("favorites", [])
+);
+
+favoriteSet = new Set(favorites);
+
+let history = normalizeList(
+    load("history", [])
+);
+
+let claimed = array(
+    load("claimed", [])
+);
 
 let count = Math.max(
     0,
     Math.floor(Number(load("count", 0)) || 0)
 );
 
-// Migrate V0.3 discoveries
+// MIGRATE V0.3 DISCOVERIES
 
 for (const id of normalizeList(load("seen", []))) {
-
     if (!inventory[id]) {
         inventory[id] = {
             copies: 1,
@@ -131,6 +169,7 @@ for (const id of normalizeList(load("seen", []))) {
 }
 
 function save() {
+    favoriteSet = new Set(favorites);
 
     const data = {
         inventory,
@@ -157,25 +196,32 @@ function save() {
 // HELPERS
 
 function el(tag, text, cls) {
-
     const element = document.createElement(tag);
 
     if (text !== undefined && text !== null) {
         element.textContent = text;
     }
 
-    if (cls) element.className = cls;
+    if (cls) {
+        element.className = cls;
+    }
 
     return element;
 }
 
 function idOf(sat) {
+    if (metadata.has(sat)) {
+        return metadata.get(sat).id;
+    }
 
     if (typeof sat.tle1 === "string") {
+        const id = normalizeId(
+            sat.tle1.slice(2, 7)
+        );
 
-        const id = normalizeId(sat.tle1.slice(2, 7));
-
-        if (id) return id;
+        if (id) {
+            return id;
+        }
     }
 
     return normalizeId(
@@ -188,6 +234,13 @@ function typeOf(sat) {
 }
 
 function yearOf(sat) {
+    if (metadata.has(sat)) {
+        return metadata.get(sat).year;
+    }
+
+    if (!sat.launchDate) {
+        return null;
+    }
 
     const date = new Date(sat.launchDate);
 
@@ -197,8 +250,9 @@ function yearOf(sat) {
 }
 
 function formatDate(value) {
-
-    if (!value) return "Unknown";
+    if (!value) {
+        return "Unknown";
+    }
 
     const date = new Date(value);
 
@@ -210,16 +264,23 @@ function formatDate(value) {
 }
 
 function ageOf(sat) {
+    if (!sat.launchDate) {
+        return "Unknown";
+    }
 
     const launch = new Date(sat.launchDate);
     const now = new Date();
 
-    if (!Number.isFinite(+launch) || launch > now) {
+    if (
+        !Number.isFinite(+launch) ||
+        launch > now
+    ) {
         return "Unknown";
     }
 
     let years =
-        now.getUTCFullYear() - launch.getUTCFullYear();
+        now.getUTCFullYear() -
+        launch.getUTCFullYear();
 
     if (
         now.getUTCMonth() < launch.getUTCMonth() ||
@@ -237,7 +298,6 @@ function ageOf(sat) {
 }
 
 function formatId(id) {
-
     return /^\d+$/.test(id)
         ? id.padStart(5, "0")
         : id;
@@ -246,6 +306,9 @@ function formatId(id) {
 // RARITY SYSTEM
 
 function rarityOf(sat) {
+    if (metadata.has(sat)) {
+        return metadata.get(sat).rarity;
+    }
 
     const id = idOf(sat);
     const year = yearOf(sat);
@@ -254,14 +317,22 @@ function rarityOf(sat) {
         return SPECIAL[id];
     }
 
-    // Historical spacecraft
-
     if (Number(sat.type) === 1) {
+        if (year && year < 1960) {
+            return "Legendary";
+        }
 
-        if (year && year < 1960) return "Legendary";
-        if (year && year < 1970) return "Epic";
-        if (year && year < 1990) return "Rare";
-        if (year && year < 2005) return "Uncommon";
+        if (year && year < 1970) {
+            return "Epic";
+        }
+
+        if (year && year < 1990) {
+            return "Rare";
+        }
+
+        if (year && year < 2005) {
+            return "Uncommon";
+        }
 
         if (
             /astronomy|planetary|exploration/i.test(
@@ -276,9 +347,9 @@ function rarityOf(sat) {
         }
     }
 
-    // Older rocket bodies and debris
-
-    if (year && year < 1970) return "Uncommon";
+    if (year && year < 1970) {
+        return "Uncommon";
+    }
 
     return "Common";
 }
@@ -290,38 +361,56 @@ function rarityIndex(sat) {
 // NAVIGATION
 
 function navigate(page) {
-
     const target = $(page);
 
-    if (!target || !target.classList.contains("page")) {
+    if (
+        !target ||
+        !target.classList.contains("page")
+    ) {
         page = "overview";
     }
 
     activePage = page;
 
-    document.querySelectorAll(".page").forEach(section => {
-        section.classList.toggle(
-            "active",
-            section.id === page
-        );
-    });
-
-    document.querySelectorAll(".nav").forEach(button => {
-
-        const active = button.dataset.page === page;
-
-        button.classList.toggle("active", active);
-
-        if (active) {
-            button.setAttribute("aria-current", "page");
-            $("page-title").textContent =
-                button.querySelector("span").textContent;
-        } else {
-            button.removeAttribute("aria-current");
+    document.querySelectorAll(".page").forEach(
+        section => {
+            section.classList.toggle(
+                "active",
+                section.id === page
+            );
         }
-    });
+    );
+
+    document.querySelectorAll(".nav").forEach(
+        button => {
+            const active =
+                button.dataset.page === page;
+
+            button.classList.toggle(
+                "active",
+                active
+            );
+
+            if (active) {
+                button.setAttribute(
+                    "aria-current",
+                    "page"
+                );
+
+                $("page-title").textContent =
+                    button.querySelector("span").textContent;
+            } else {
+                button.removeAttribute("aria-current");
+            }
+        }
+    );
 
     $("sidebar").classList.remove("open");
+
+    $("menu-toggle").setAttribute(
+        "aria-expanded",
+        "false"
+    );
 
     if (location.hash !== "#" + page) {
         location.hash = page;
@@ -334,21 +423,33 @@ function navigate(page) {
     }
 }
 
-document.querySelectorAll("[data-page]").forEach(button => {
-    button.onclick = () => navigate(button.dataset.page);
-});
+document.querySelectorAll("[data-page]").forEach(
+    button => {
+        button.onclick = () =>
+            navigate(button.dataset.page);
+    }
+);
 
-document.querySelectorAll("[data-go]").forEach(button => {
-    button.onclick = () => navigate(button.dataset.go);
-});
+document.querySelectorAll("[data-go]").forEach(
+    button => {
+        button.onclick = () =>
+            navigate(button.dataset.go);
+    }
+);
 
 $("menu-toggle").onclick = () => {
-    $("sidebar").classList.toggle("open");
+    const open =
+        $("sidebar").classList.toggle("open");
+
+    $("menu-toggle").setAttribute(
+        "aria-expanded",
+        String(open)
+    );
 };
 
 window.addEventListener("hashchange", () => {
-
-    const page = location.hash.slice(1) || "overview";
+    const page =
+        location.hash.slice(1) || "overview";
 
     if (page !== activePage) {
         navigate(page);
@@ -358,7 +459,6 @@ window.addEventListener("hashchange", () => {
 // COLLECTIBLE CARDS
 
 function makeCard(sat) {
-
     const id = idOf(sat);
     const rarity = rarityOf(sat);
     const owned = inventory[id];
@@ -380,20 +480,21 @@ function makeCard(sat) {
 
     const art = el("div", null, "card-art");
 
-    const image = images[id] || images[formatId(id)];
+    const image =
+        images[id] || images[formatId(id)];
 
-    const symbol = Number(sat.type) === 1
-        ? "◎"
-        : Number(sat.type) === 2
-            ? "♢"
-            : "✦";
+    const symbol =
+        Number(sat.type) === 1
+            ? "◎"
+            : Number(sat.type) === 2
+                ? "♢"
+                : "✦";
 
     if (
         image &&
         typeof image.url === "string" &&
         image.url.startsWith("https://")
     ) {
-
         const img = el("img");
 
         img.src = image.url;
@@ -401,25 +502,30 @@ function makeCard(sat) {
         img.loading = "lazy";
 
         img.onerror = () => {
-            art.replaceChildren(el("span", symbol));
+            art.replaceChildren(
+                el("span", symbol)
+            );
         };
 
         art.append(img);
-
     } else {
-
         art.append(el("span", symbol));
-
     }
 
     card.append(
         art,
         el("h3", sat.name || "Unknown object"),
-        el("div", "NORAD #" + formatId(id), "card-id")
+        el(
+            "div",
+            "NORAD #" + formatId(id),
+            "card-id"
+        )
     );
 
     if (image?.credit) {
-        card.append(el("small", image.credit));
+        card.append(
+            el("small", image.credit)
+        );
     }
 
     const details = {
@@ -429,8 +535,11 @@ function makeCard(sat) {
     };
 
     for (const [label, value] of Object.entries(details)) {
-
-        const row = el("div", null, "card-detail");
+        const row = el(
+            "div",
+            null,
+            "card-detail"
+        );
 
         row.append(
             el("span", label),
@@ -440,26 +549,36 @@ function makeCard(sat) {
         card.append(row);
     }
 
-    const actions = el("div", null, "card-actions");
+    const actions = el(
+        "div",
+        null,
+        "card-actions"
+    );
 
-    const inspect = el("button", "Inspect", "secondary");
+    const inspect = el(
+        "button",
+        "Inspect",
+        "secondary"
+    );
 
     inspect.onclick = () => inspectObject(sat);
 
     const fav = el(
         "button",
-        favorites.includes(id) ? "★" : "☆",
+        favoriteSet.has(id) ? "★" : "☆",
         "secondary"
     );
 
-    fav.setAttribute("aria-label", "Toggle favourite");
+    fav.setAttribute(
+        "aria-label",
+        "Toggle favourite"
+    );
 
     fav.onclick = () => {
-
         toggleFavorite(id);
 
         fav.textContent =
-            favorites.includes(id) ? "★" : "☆";
+            favoriteSet.has(id) ? "★" : "☆";
     };
 
     actions.append(inspect, fav);
@@ -479,9 +598,10 @@ function makeCard(sat) {
 }
 
 function toggleFavorite(id) {
-
-    if (favorites.includes(id)) {
-        favorites = favorites.filter(x => x !== id);
+    if (favoriteSet.has(id)) {
+        favorites = favorites.filter(
+            x => x !== id
+        );
     } else {
         favorites.unshift(id);
     }
@@ -494,19 +614,22 @@ function toggleFavorite(id) {
 }
 
 function showCards(target, satellites) {
-
     target.replaceChildren();
 
     if (!satellites.length) {
-
         target.append(
-            el("p", "No objects to display.", "empty-message")
+            el(
+                "p",
+                "No objects to display.",
+                "empty-message"
+            )
         );
 
         return;
     }
 
-    const fragment = document.createDocumentFragment();
+    const fragment =
+        document.createDocumentFragment();
 
     for (const sat of satellites) {
         fragment.append(makeCard(sat));
@@ -518,7 +641,6 @@ function showCards(target, satellites) {
 // INSPECT OBJECT
 
 function inspectObject(sat) {
-
     const target = $("modal-content");
 
     target.replaceChildren();
@@ -531,7 +653,11 @@ function inspectObject(sat) {
         el("p", "NORAD #" + formatId(id))
     );
 
-    const grid = el("div", null, "detail-grid");
+    const grid = el(
+        "div",
+        null,
+        "detail-grid"
+    );
 
     const details = {
         "Alternative name": sat.altName,
@@ -548,7 +674,6 @@ function inspectObject(sat) {
     };
 
     for (const [key, value] of Object.entries(details)) {
-
         const box = el("div");
 
         box.append(
@@ -571,6 +696,7 @@ $("close-modal").onclick = () => {
 // DISCOVERY SYSTEM
 
 function collect(sat) {
+    ownedCache = null;
 
     const id = idOf(sat);
     const now = Date.now();
@@ -578,15 +704,12 @@ function collect(sat) {
     const duplicate = Boolean(inventory[id]);
 
     if (!duplicate) {
-
         inventory[id] = {
             copies: 1,
             first: now,
             last: now
         };
-
     } else {
-
         inventory[id].copies++;
         inventory[id].last = now;
     }
@@ -605,8 +728,9 @@ function collect(sat) {
 }
 
 function matchesType(sat, filter) {
-
-    if (filter === "all") return true;
+    if (filter === "all") {
+        return true;
+    }
 
     if (filter === "other") {
         return !TYPES[sat.type];
@@ -616,15 +740,13 @@ function matchesType(sat, filter) {
 }
 
 $("discover").onclick = () => {
-
     const filter = $("roulette-filter").value;
 
-    let pool = objects.filter(sat => {
-        return matchesType(sat, filter);
-    });
+    let pool = objects.filter(
+        sat => matchesType(sat, filter)
+    );
 
     if (!pool.length) {
-
         $("discovery-message").textContent =
             "No matching objects.";
 
@@ -632,10 +754,9 @@ $("discover").onclick = () => {
     }
 
     if (current && pool.length > 1) {
-
-        pool = pool.filter(sat => {
-            return idOf(sat) !== idOf(current);
-        });
+        pool = pool.filter(
+            sat => idOf(sat) !== idOf(current)
+        );
     }
 
     current = pool[
@@ -644,25 +765,29 @@ $("discover").onclick = () => {
 
     const duplicate = collect(current);
 
-    $("result").replaceChildren(makeCard(current));
+    $("result").replaceChildren(
+        makeCard(current)
+    );
 
-    $("discovery-message").textContent = duplicate
-        ? "Already discovered — duplicate added."
-        : "New " + rarityOf(current) + " card added to Inventory!";
+    $("discovery-message").textContent =
+        duplicate
+            ? "Already discovered — duplicate added."
+            : "New " + rarityOf(current) +
+              " card added to Inventory!";
 };
 
 // DAILY OBJECT
 
 function dayNumber() {
-    return Math.floor(Date.now() / 86400000);
+    return Math.floor(
+        Date.now() / 86400000
+    );
 }
 
 function updateDaily() {
-
     const day = dayNumber();
 
     if (objects.length && day !== lastDay) {
-
         lastDay = day;
 
         const index =
@@ -685,7 +810,10 @@ function updateDaily() {
         (day + 1) * 86400000 - Date.now()
     );
 
-    const hours = Math.floor(remaining / 3600000);
+    const hours = Math.floor(
+        remaining / 3600000
+    );
+
     const minutes = Math.floor(
         remaining % 3600000 / 60000
     );
@@ -695,7 +823,8 @@ function updateDaily() {
 
     const collected = claimed.includes(day);
 
-    $("claim-daily").disabled = !daily || collected;
+    $("claim-daily").disabled =
+        !daily || collected;
 
     $("claim-daily").textContent = collected
         ? "Daily card collected ✓"
@@ -703,12 +832,13 @@ function updateDaily() {
 }
 
 $("claim-daily").onclick = () => {
-
     const day = dayNumber();
 
     updateDaily();
 
-    if (!daily || claimed.includes(day)) return;
+    if (!daily || claimed.includes(day)) {
+        return;
+    }
 
     claimed.push(day);
 
@@ -725,9 +855,15 @@ $("claim-daily").onclick = () => {
     }
 };
 
-// EXPLORER
+// OPTIMIZED SEARCH
 
 function matchesSearch(sat, query) {
+    if (metadata.has(sat)) {
+        return metadata
+            .get(sat)
+            .search
+            .includes(query);
+    }
 
     const id = idOf(sat);
 
@@ -738,36 +874,167 @@ function matchesSearch(sat, query) {
         sat.purpose,
         id,
         formatId(id)
-    ].filter(Boolean).join(" ").toLowerCase();
+    ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
 
     return fields.includes(query);
 }
 
-function renderSearch() {
+// PAGINATION
 
-    const query = $("search").value.trim().toLowerCase();
+function paginate(
+    key,
+    target,
+    matches,
+    render
+) {
+    const total = Math.max(
+        1,
+        Math.ceil(matches.length / PAGE_SIZE)
+    );
+
+    pages[key] = Math.max(
+        1,
+        Math.min(total, pages[key])
+    );
+
+    const page = pages[key];
+
+    const start = (page - 1) * PAGE_SIZE;
+
+    showCards(
+        $(target),
+        matches.slice(
+            start,
+            start + PAGE_SIZE
+        )
+    );
+
+    const nav = $(key + "-pagination");
+
+    nav.replaceChildren();
+
+    nav.hidden = total <= 1;
+
+    if (total <= 1) {
+        return;
+    }
+
+    const go = value => {
+        pages[key] = Math.min(
+            total,
+            Math.max(1, value)
+        );
+
+        render();
+
+        $(target).scrollIntoView({
+            block: "start"
+        });
+    };
+
+    for (const [label, value] of [
+        ["«", 1],
+        ["Previous", page - 1]
+    ]) {
+        const button = el(
+            "button",
+            label,
+            "secondary"
+        );
+
+        button.disabled = page === 1;
+
+        button.onclick = () => go(value);
+
+        nav.append(button);
+    }
+
+    nav.append(
+        el(
+            "span",
+            `Page ${page} of ${total} · ` +
+            `${matches.length.toLocaleString()} objects`
+        )
+    );
+
+    const input = el("input");
+
+    input.type = "number";
+    input.min = 1;
+    input.max = total;
+    input.value = page;
+
+    input.setAttribute(
+        "aria-label",
+        "Go to page"
+    );
+
+    input.onchange = () => {
+        if (Number.isFinite(input.valueAsNumber)) {
+            go(
+                Math.floor(input.valueAsNumber)
+            );
+        }
+    };
+
+    nav.append(input);
+
+    for (const [label, value] of [
+        ["Next", page + 1],
+        ["»", total]
+    ]) {
+        const button = el(
+            "button",
+            label,
+            "secondary"
+        );
+
+        button.disabled = page === total;
+
+        button.onclick = () => go(value);
+
+        nav.append(button);
+    }
+}
+
+// EXPLORER
+
+function renderSearch() {
+    const query =
+        $("search").value.trim().toLowerCase();
+
     const type = $("search-type").value;
     const rarity = $("search-rarity").value;
     const year = $("search-year").value;
 
     const matches = objects.filter(sat => {
-
-        return matchesSearch(sat, query) &&
+        return (
+            matchesSearch(sat, query) &&
             matchesType(sat, type) &&
-            (rarity === "all" || rarityOf(sat) === rarity) &&
-            (!year || yearOf(sat) === Number(year));
+            (
+                rarity === "all" ||
+                rarityOf(sat) === rarity
+            ) &&
+            (
+                !year ||
+                yearOf(sat) === Number(year)
+            )
+        );
     });
 
     $("search-count").textContent =
-        matches.length.toLocaleString() + " matching objects";
+        matches.length.toLocaleString() +
+        " matching objects";
 
-    showCards(
-        $("search-results"),
-        matches.slice(0, searchLimit)
+    paginate(
+        "search",
+        "search-results",
+        matches,
+        renderSearch
     );
-
-    $("load-more").hidden =
-        matches.length <= searchLimit;
 }
 
 let searchTimer;
@@ -778,38 +1045,32 @@ for (const id of [
     "search-rarity",
     "search-year"
 ]) {
-
     $(id).addEventListener("input", () => {
-
         clearTimeout(searchTimer);
 
         searchTimer = setTimeout(() => {
+            pages.search = 1;
 
-            searchLimit = 48;
             renderSearch();
-
         }, 150);
     });
 }
 
-$("load-more").onclick = () => {
-    searchLimit += 48;
-    renderSearch();
-};
-
 // INVENTORY
 
 function ownedObjects() {
-
-    return Object.keys(inventory)
-        .map(id => byId.get(id))
-        .filter(Boolean);
+    return ownedCache ??=
+        Object.keys(inventory)
+            .map(id => byId.get(id))
+            .filter(Boolean);
 }
 
 function renderInventory() {
-
     const query =
-        $("inventory-search").value.trim().toLowerCase();
+        $("inventory-search")
+            .value
+            .trim()
+            .toLowerCase();
 
     const rarity = $("inventory-rarity").value;
     const sort = $("inventory-sort").value;
@@ -817,15 +1078,19 @@ function renderInventory() {
     const owned = ownedObjects();
 
     const matches = owned.filter(sat => {
-
-        return matchesSearch(sat, query) &&
-            (rarity === "all" || rarityOf(sat) === rarity);
+        return (
+            matchesSearch(sat, query) &&
+            (
+                rarity === "all" ||
+                rarityOf(sat) === rarity
+            )
+        );
     });
 
     matches.sort((a, b) => {
-
         if (sort === "rarity") {
-            return rarityIndex(b) - rarityIndex(a);
+            return rarityIndex(b) -
+                rarityIndex(a);
         }
 
         if (sort === "name") {
@@ -833,22 +1098,28 @@ function renderInventory() {
         }
 
         if (sort === "oldest") {
-            return (yearOf(a) || 9999)
-                - (yearOf(b) || 9999);
+            return (yearOf(a) || 9999) -
+                (yearOf(b) || 9999);
         }
 
-        return inventory[idOf(b)].last
-            - inventory[idOf(a)].last;
+        return inventory[idOf(b)].last -
+            inventory[idOf(a)].last;
     });
 
-    showCards($("inventory-grid"), matches);
+    paginate(
+        "inventory",
+        "inventory-grid",
+        matches,
+        renderInventory
+    );
 
     const percent = objects.length
         ? owned.length / objects.length * 100
         : 0;
 
     $("inventory-progress").textContent =
-        `${owned.length.toLocaleString()} / ${objects.length.toLocaleString()} collected`;
+        `${owned.length.toLocaleString()} / ` +
+        `${objects.length.toLocaleString()} collected`;
 
     $("inventory-percent").textContent =
         percent.toFixed(2) + "%";
@@ -857,32 +1128,45 @@ function renderInventory() {
         percent + "%";
 }
 
+let inventoryTimer;
+
 for (const id of [
     "inventory-search",
     "inventory-rarity",
     "inventory-sort"
 ]) {
-    $(id).addEventListener("input", renderInventory);
+    $(id).addEventListener("input", () => {
+        clearTimeout(inventoryTimer);
+
+        inventoryTimer = setTimeout(() => {
+            pages.inventory = 1;
+
+            renderInventory();
+        }, 150);
+    });
 }
 
 // FAVOURITES
 
 function renderFavorites() {
+    const matches = favorites
+        .map(id => byId.get(id))
+        .filter(Boolean);
 
-    showCards(
-        $("favorites-grid"),
-        favorites.map(id => byId.get(id)).filter(Boolean)
+    paginate(
+        "favorites",
+        "favorites-grid",
+        matches,
+        renderFavorites
     );
 }
 
 // HISTORY
 
 function renderList(target, ids) {
-
     target.replaceChildren();
 
     if (!ids.length) {
-
         target.append(
             el("p", "No discoveries yet.")
         );
@@ -891,12 +1175,17 @@ function renderList(target, ids) {
     }
 
     for (const id of ids) {
-
         const sat = byId.get(id);
 
-        if (!sat) continue;
+        if (!sat) {
+            continue;
+        }
 
-        const row = el("div", null, "list-entry");
+        const row = el(
+            "div",
+            null,
+            "list-entry"
+        );
 
         const label = el("span");
 
@@ -904,14 +1193,21 @@ function renderList(target, ids) {
             el("strong", sat.name),
             el(
                 "div",
-                rarityOf(sat) + " · #" + formatId(id),
+                rarityOf(sat) +
+                " · #" +
+                formatId(id),
                 "card-id"
             )
         );
 
-        const button = el("button", "View", "secondary");
+        const button = el(
+            "button",
+            "View",
+            "secondary"
+        );
 
-        button.onclick = () => inspectObject(sat);
+        button.onclick = () =>
+            inspectObject(sat);
 
         row.append(label, button);
 
@@ -922,11 +1218,9 @@ function renderList(target, ids) {
 // STATISTICS
 
 function groupBy(fn) {
-
     const groups = new Map();
 
     for (const sat of objects) {
-
         const key = fn(sat);
 
         groups.set(
@@ -938,8 +1232,11 @@ function groupBy(fn) {
     return [...groups.entries()];
 }
 
-function chart(target, rows, useRarityColors = false) {
-
+function chart(
+    target,
+    rows,
+    useRarityColors = false
+) {
     target.replaceChildren();
 
     const max = Math.max(
@@ -948,19 +1245,37 @@ function chart(target, rows, useRarityColors = false) {
     );
 
     for (const [name, value] of rows) {
+        const row = el(
+            "div",
+            null,
+            "chart-row"
+        );
 
-        const row = el("div", null, "chart-row");
-        const label = el("div", null, "chart-label");
+        const label = el(
+            "div",
+            null,
+            "chart-label"
+        );
 
         label.append(
             el("span", name),
             el("strong", value.toLocaleString())
         );
 
-        const track = el("div", null, "chart-track");
-        const fill = el("div", null, "chart-fill");
+        const track = el(
+            "div",
+            null,
+            "chart-track"
+        );
 
-        fill.style.width = value / max * 100 + "%";
+        const fill = el(
+            "div",
+            null,
+            "chart-fill"
+        );
+
+        fill.style.width =
+            value / max * 100 + "%";
 
         if (useRarityColors) {
             fill.style.background = COLORS[name];
@@ -973,21 +1288,34 @@ function chart(target, rows, useRarityColors = false) {
 }
 
 function rarityCounts() {
+    if (rarityCache) {
+        return rarityCache;
+    }
 
     const counts = Object.fromEntries(
-        RARITIES.map(r => [r, 0])
+        RARITIES.map(rarity => [rarity, 0])
     );
 
     for (const sat of objects) {
         counts[rarityOf(sat)]++;
     }
 
-    return Object.entries(counts);
+    rarityCache = Object.entries(counts);
+
+    return rarityCache;
 }
 
 function renderStatistics() {
+    if (statisticsReady) {
+        return;
+    }
 
-    chart($("type-stats"), groupBy(typeOf));
+    statisticsReady = true;
+
+    chart(
+        $("type-stats"),
+        groupBy(typeOf)
+    );
 
     chart(
         $("rarity-stats"),
@@ -997,7 +1325,9 @@ function renderStatistics() {
 
     chart(
         $("country-stats"),
-        groupBy(sat => sat.country || "Unknown")
+        groupBy(
+            sat => sat.country || "Unknown"
+        )
             .sort((a, b) => b[1] - a[1])
             .slice(0, 10)
     );
@@ -1005,25 +1335,26 @@ function renderStatistics() {
     chart(
         $("decade-stats"),
         groupBy(sat => {
-
             const year = yearOf(sat);
 
             return year
                 ? Math.floor(year / 10) * 10 + "s"
                 : "Unknown";
-
-        }).sort((a, b) => a[0].localeCompare(b[0]))
+        }).sort(
+            (a, b) => a[0].localeCompare(b[0])
+        )
     );
 }
 
 // ACHIEVEMENTS
 
 function renderAchievements() {
-
     const owned = ownedObjects();
 
     const countries = new Set(
-        owned.map(sat => sat.country).filter(Boolean)
+        owned
+            .map(sat => sat.country)
+            .filter(Boolean)
     );
 
     const achievements = [
@@ -1047,22 +1378,23 @@ function renderAchievements() {
             text: "Discover an object from the 1950s",
             done: owned.some(sat => {
                 const year = yearOf(sat);
+
                 return year && year < 1960;
             })
         },
         {
             name: "Legendary Discovery",
             text: "Collect a Legendary card",
-            done: owned.some(sat => {
-                return rarityOf(sat) === "Legendary";
-            })
+            done: owned.some(
+                sat => rarityOf(sat) === "Legendary"
+            )
         },
         {
             name: "Mythic Discovery",
             text: "Collect a Mythic card",
-            done: owned.some(sat => {
-                return rarityOf(sat) === "Mythic";
-            })
+            done: owned.some(
+                sat => rarityOf(sat) === "Mythic"
+            )
         },
         {
             name: "World Explorer",
@@ -1081,12 +1413,15 @@ function renderAchievements() {
     target.replaceChildren();
 
     for (const achievement of achievements) {
-
         const card = el(
             "article",
             null,
             "achievement " +
-                (achievement.done ? "unlocked" : "locked")
+                (
+                    achievement.done
+                        ? "unlocked"
+                        : "locked"
+                )
         );
 
         card.append(
@@ -1099,7 +1434,9 @@ function renderAchievements() {
             el("p", achievement.text),
             el(
                 "small",
-                achievement.done ? "UNLOCKED" : "LOCKED"
+                achievement.done
+                    ? "UNLOCKED"
+                    : "LOCKED"
             )
         );
 
@@ -1110,7 +1447,6 @@ function renderAchievements() {
 // DASHBOARD
 
 function updateStats() {
-
     const unique = ownedObjects().length;
 
     const percent = objects.length
@@ -1131,7 +1467,6 @@ function updateStats() {
 }
 
 function renderOverview() {
-
     updateStats();
 
     renderList(
@@ -1140,7 +1475,6 @@ function renderOverview() {
     );
 
     if (daily) {
-
         $("overview-daily").replaceChildren(
             makeCard(daily)
         );
@@ -1148,9 +1482,7 @@ function renderOverview() {
 }
 
 function renderPage() {
-
     switch (activePage) {
-
         case "overview":
             renderOverview();
             break;
@@ -1184,7 +1516,10 @@ function renderPage() {
             break;
 
         case "history":
-            renderList($("history-list"), history);
+            renderList(
+                $("history-list"),
+                history
+            );
             break;
 
         case "statistics":
@@ -1197,10 +1532,9 @@ function renderPage() {
     }
 }
 
-// COLLECTION BACKUP
+// COLLECTION EXPORT
 
 $("export-data").onclick = () => {
-
     const data = {
         version: "0.4",
         inventory,
@@ -1212,32 +1546,52 @@ $("export-data").onclick = () => {
 
     const blob = new Blob(
         [JSON.stringify(data, null, 2)],
-        { type: "application/json" }
+        {
+            type: "application/json"
+        }
     );
 
     const url = URL.createObjectURL(blob);
+
     const link = el("a");
 
     link.href = url;
+
     link.download = "satsearch-collection.json";
 
     link.click();
 
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(
+        () => URL.revokeObjectURL(url),
+        1000
+    );
 };
 
-$("import-data").onchange = async event => {
+// COLLECTION IMPORT
 
+$("import-data").onchange = async event => {
     const file = event.target.files[0];
 
-    if (!file) return;
+    if (!file) {
+        return;
+    }
 
     try {
+        const data = JSON.parse(
+            await file.text()
+        );
 
-        const data = JSON.parse(await file.text());
-
-        if (!data.inventory || !data.version) {
-            throw new Error("Invalid collection backup");
+        if (
+            !catalogueReady ||
+            !data ||
+            data.version !== "0.4" ||
+            !data.inventory ||
+            typeof data.inventory !== "object" ||
+            Array.isArray(data.inventory)
+        ) {
+            throw new Error(
+                "Invalid collection backup"
+            );
         }
 
         if (!confirm(
@@ -1246,32 +1600,66 @@ $("import-data").onchange = async event => {
             return;
         }
 
-        inventory = cleanInventory(data.inventory);
-        favorites = normalizeList(data.favorites);
-        history = normalizeList(data.history);
+        const cleaned = cleanInventory(
+            data.inventory
+        );
+
+        const removed = Object.keys(cleaned)
+            .filter(id => !byId.has(id));
+
+        for (const id of removed) {
+            delete cleaned[id];
+        }
+
+        inventory = cleaned;
+
+        ownedCache = null;
+
+        favorites = normalizeList(data.favorites)
+            .filter(id => byId.has(id));
+
+        history = normalizeList(data.history)
+            .filter(id => inventory[id])
+            .slice(0, 100);
+
+        pages.inventory = 1;
+        pages.favorites = 1;
 
         claimed = array(data.claimed).filter(
-            value => Number.isInteger(value)
+            value =>
+                Number.isInteger(value) &&
+                value >= 0 &&
+                value <= dayNumber()
         );
 
-        count = Math.max(
-            0,
-            Math.floor(Number(data.count) || 0)
+        count = Object.values(inventory).reduce(
+            (sum, record) => sum + record.copies,
+            0
         );
+
+        current = null;
+
+        $("result").textContent =
+            "Ready to discover.";
+
+        lastDay = -1;
 
         save();
         updateStats();
         updateDaily();
         renderPage();
 
-        alert("Collection imported successfully!");
+        alert(
+            `Collection imported. ` +
+            `${removed.length} unknown catalogue IDs skipped. ` +
+            `Discovery count recalculated from copies.`
+        );
 
     } catch (error) {
-
-        alert("Import failed: " + error.message);
-
+        alert(
+            "Import failed: " + error.message
+        );
     } finally {
-
         event.target.value = "";
     }
 };
@@ -1279,17 +1667,21 @@ $("import-data").onchange = async event => {
 // INITIALIZATION
 
 async function init() {
+    $("status").classList.add("loading");
 
-    navigate(location.hash.slice(1) || "overview");
+    navigate(
+        location.hash.slice(1) || "overview"
+    );
 
     for (const id of [
         "search-rarity",
         "inventory-rarity"
     ]) {
-
         for (const rarity of RARITIES) {
-
-            const option = el("option", rarity);
+            const option = el(
+                "option",
+                rarity
+            );
 
             option.value = rarity;
 
@@ -1298,8 +1690,9 @@ async function init() {
     }
 
     try {
-
-        const response = await fetch("satellites.json");
+        const response = await fetch(
+            "satellites.json"
+        );
 
         if (!response.ok) {
             throw new Error(
@@ -1310,16 +1703,23 @@ async function init() {
         const data = await response.json();
 
         if (!Array.isArray(data)) {
-            throw new Error("Invalid catalogue");
+            throw new Error(
+                "Invalid catalogue"
+            );
         }
 
-        for (const sat of data) {
+        // REMOVE DUPLICATE CATALOGUE IDS
 
-            if (!sat || !sat.name) continue;
+        for (const sat of data) {
+            if (!sat || !sat.name) {
+                continue;
+            }
 
             const id = idOf(sat);
 
-            if (!id) continue;
+            if (!id) {
+                continue;
+            }
 
             byId.set(id, sat);
         }
@@ -1328,29 +1728,70 @@ async function init() {
             (a, b) => idOf(a).localeCompare(
                 idOf(b),
                 "en",
-                { numeric: true }
+                {
+                    numeric: true
+                }
             )
         );
 
         if (!objects.length) {
-            throw new Error("Empty catalogue");
+            throw new Error(
+                "Empty catalogue"
+            );
         }
 
-        try {
+        // CACHE SEARCH DATA, YEARS AND RARITIES
 
-            const response = await fetch("images.json");
+        for (const sat of objects) {
+            const id = idOf(sat);
+
+            metadata.set(sat, {
+                id,
+                year: yearOf(sat),
+                rarity: rarityOf(sat),
+
+                search: [
+                    sat.name,
+                    sat.altName,
+                    sat.country,
+                    sat.purpose,
+                    id,
+                    formatId(id)
+                ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase()
+            });
+        }
+
+        ownedCache = null;
+
+        // OPTIONAL IMAGE CATALOGUE
+
+        try {
+            const response = await fetch(
+                "images.json"
+            );
 
             if (response.ok) {
-                images = await response.json() || {};
+                images =
+                    await response.json() || {};
             }
 
         } catch {
             images = {};
         }
 
+        catalogueReady = true;
+
+        $("import-data").disabled = false;
+
+        $("status").classList.remove("loading");
+
         $("discover").disabled = false;
 
-        $("connection").textContent = "Catalogue ready";
+        $("connection").textContent =
+            "Catalogue ready";
 
         $("status").textContent =
             "Catalogue snapshot loaded successfully";
@@ -1362,19 +1803,25 @@ async function init() {
         );
 
         save();
+
         updateStats();
         updateDaily();
         renderPage();
 
-        setInterval(updateDaily, 1000);
+        setInterval(
+            updateDaily,
+            1000
+        );
 
     } catch (error) {
+        $("status").classList.remove("loading");
 
         $("connection").textContent =
             "Catalogue unavailable";
 
         $("status").textContent =
-            "Unable to load catalogue: " + error.message;
+            "Unable to load catalogue: " +
+            error.message;
 
         $("daily-object").textContent =
             "Catalogue unavailable.";
