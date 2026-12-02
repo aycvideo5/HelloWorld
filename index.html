@@ -4,105 +4,127 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SatSearch — Explore beyond Earth</title>
+    <title>SatSearch | Orbital Discovery</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div class="shell">
+<main class="shell">
 
-    <header class="topbar">
-        <a class="brand" href="./">
-            <span class="brand-mark">◎</span> SATSEARCH
-        </a>
-        <span class="version">V0.3.1</span>
+    <header>
+        <a class="brand" href="./">◎ SATSEARCH</a>
+        <span class="tag">V0.3</span>
     </header>
 
-    <main>
-
-        <div class="hero">
-            <div>
-                <p class="eyebrow">THE ORBITAL DISCOVERY PROJECT</p>
-                <h1>Discover the <span>unseen.</span></h1>
-                <p class="intro">
-                    Explore real satellites from the KeepTrack catalogue.
-                    A new discovery is just one click away.
-                </p>
-            </div>
-
-            <div class="orbit-art" aria-hidden="true">
-                <div class="planet"></div>
-                <div class="ring r1"></div>
-                <div class="ring r2"></div>
-                <div class="ring r3"></div>
-            </div>
+    <section class="hero">
+        <div>
+            <p class="eyebrow">THE ORBITAL DISCOVERY PROJECT</p>
+            <h1>Discover the <em>unseen.</em></h1>
+            <p>Explore the objects above us. A new discovery is one click away.</p>
         </div>
 
-        <div class="cards">
+        <div class="art" aria-hidden="true">
+            <div class="planet"></div>
+            <i></i>
+            <i></i>
+            <i></i>
+        </div>
+    </section>
 
-            <section class="panel">
-                <div class="panel-top">
-                    <span class="eyebrow">01 / DAILY FEATURE</span>
-                    <span class="symbol">◷</span>
-                </div>
-
-                <h2>Space Object of the Day</h2>
-
-                <p class="description">
-                    One object, shared by everyone.
-                    Changes at midnight UTC.
-                </p>
-
-                <div class="readout">
-                    <p id="daily-object" role="status">Loading...</p>
-                </div>
-            </section>
-
-            <section class="panel">
-                <div class="panel-top">
-                    <span class="eyebrow">02 / RANDOM DISCOVERY</span>
-                    <span class="symbol">✧</span>
-                </div>
-
-                <h2>Satellite Roulette</h2>
-
-                <p class="description">
-                    Take a chance and discover a satellite from the catalogue.
-                </p>
-
-                <div class="readout">
-                    <p id="result" role="status">Loading satellites...</p>
-                </div>
-
-                <button id="roulette" disabled>
-                    Discover Satellite
-                    <span>↗</span>
-                </button>
-            </section>
-
+    <div class="stats">
+        <div>
+            <small>CATALOGUE OBJECTS</small>
+            <strong id="total">—</strong>
         </div>
 
-    </main>
+        <div>
+            <small>YOUR DISCOVERIES</small>
+            <strong id="count">0</strong>
+        </div>
+
+        <div>
+            <small>UNIQUE OBJECTS</small>
+            <strong id="unique">0</strong>
+        </div>
+
+        <div>
+            <small>SAVED OBJECTS</small>
+            <strong id="saved">0</strong>
+        </div>
+    </div>
+
+    <p id="status" role="status">Loading catalogue...</p>
+
+    <div class="cards">
+
+        <section class="panel">
+            <p class="eyebrow">01 / DAILY FEATURE</p>
+            <h2>Space Object of the Day</h2>
+            <p>Changes at midnight UTC.</p>
+            <p id="countdown"></p>
+
+            <div id="daily-object" class="readout" aria-live="polite">
+                Loading...
+            </div>
+        </section>
+
+        <section class="panel">
+            <p class="eyebrow">02 / RANDOM DISCOVERY</p>
+            <h2>Satellite Roulette</h2>
+
+            <label for="filter">Object type</label>
+
+            <select id="filter">
+                <option value="all">All objects</option>
+                <option value="1" selected>Satellites</option>
+                <option value="2">Rocket bodies</option>
+                <option value="3">Debris</option>
+                <option value="other">Other / unknown</option>
+            </select>
+
+            <div id="result" class="readout" aria-live="polite">
+                Loading...
+            </div>
+
+            <button id="roulette" disabled>
+                Discover object
+                <span>↗</span>
+            </button>
+        </section>
+
+    </div>
+
+    <div class="cards collections">
+
+        <section class="panel">
+            <p class="eyebrow">03 / YOUR JOURNEY</p>
+            <h2>Discovery history</h2>
+            <p>Recent discoveries on this browser.</p>
+            <div id="history"></div>
+        </section>
+
+        <section class="panel">
+            <p class="eyebrow">04 / YOUR COLLECTION</p>
+            <h2>Favourites</h2>
+            <p>Save interesting objects to revisit later.</p>
+            <div id="favorites"></div>
+        </section>
+
+    </div>
 
     <footer>
-        <div>
-            <strong>SATSEARCH</strong>
-            <p>For educational and noncommercial use.</p>
-        </div>
-
-        <p>
-            Satellite data provided by
-            <a href="https://keeptrack.space">KeepTrack</a>.
-            <br>
-            Licensed under
-            <a href="https://creativecommons.org/licenses/by-nc/4.0/">
-                CC BY-NC 4.0
-            </a>.
-            Catalogue snapshot, not live data.
-        </p>
+        Data provided by
+        <a href="https://keeptrack.space">KeepTrack</a>
+        ·
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/">
+            CC BY-NC 4.0
+        </a>
+        · Filtered and formatted for educational and noncommercial use.
+        Catalogue snapshot, not live data.
+        Images, when available, are credited separately.
     </footer>
 
-</div>
+</main>
 
 <script src="script.js"></script>
 
