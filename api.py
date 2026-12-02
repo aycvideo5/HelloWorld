@@ -1,42 +1,43 @@
-
-import urllib.request
-import urllib.error
-import json
-import random
+import requests
 import getpass
+import random
 
-api_key = getpass.getpass("Enter API key: ").strip()
+API_URL = "https://api.keeptrack.space/v4/sats/brief"
 
-if not api_key:
-    print("Error: No API key entered!")
-    exit()
+def fetch_catalogue(api_key):
+    response = requests.get(
+        API_URL,
+        headers={
+            "X-API-Key": api_key,
+            "Accept": "application/json"
+        },
+        timeout=60
+    )
 
-print("API key length:", len(api_key))
+    print("HTTP status:", response.status_code)
+    response.raise_for_status()
 
-url = "https://api.keeptrack.space/v4/sats/brief"
+    return response.json()
 
-request = urllib.request.Request(
-    url,
-    headers={
-        "X-API-Key": api_key,
-        "Accept": "application/json"
-    }
-)
 
-try:
-    with urllib.request.urlopen(request, timeout=60) as response:
-        satellites = json.load(response)
+def main():
+    api_key = getpass.getpass("Enter API key: ").strip()
 
-    print("Connection successful!")
-    print("Objects loaded:", len(satellites))
+    try:
+        satellites = fetch_catalogue(api_key)
 
-    satellite = random.choice(satellites)
+        print("Connection successful!")
+        print("Objects loaded:", len(satellites))
 
-    print("Name:", satellite.get("name", "Unknown"))
-    print("Country:", satellite.get("country", "Unknown"))
-    print("Purpose:", satellite.get("purpose", "Unknown"))
+        sat = random.choice(satellites)
 
-except urllib.error.HTTPError as error:
-    print("HTTP Error:", error.code)
-    print("Server response:")
-    print(error.read().decode("utf-8", errors="replace"))
+        print("Name:", sat.get("name", "Unknown"))
+        print("Country:", sat.get("country", "Unknown"))
+        print("Purpose:", sat.get("purpose", "Unknown"))
+
+    except requests.exceptions.RequestException as error:
+        print("Connection failed:", error)
+
+
+if __name__ == "__main__":
+    main()
