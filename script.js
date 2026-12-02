@@ -13,6 +13,7 @@ fetch("satellites.json")
         if (!response.ok) {
             throw new Error("Database not found");
         }
+
         return response.json();
     })
     .then(data => {
@@ -24,6 +25,7 @@ fetch("satellites.json")
 
         result.textContent = satellites.length + " satellites loaded!";
         button.disabled = false;
+
         showDailyObject();
     })
     .catch(error => {
@@ -44,6 +46,7 @@ Purpose: ${sat.purpose || "Unknown"}
     `;
 });
 
+// Space Object of the Day
 function showDailyObject() {
     const day = Math.floor(Date.now() / 86400000);
     const index = day % satellites.length;
