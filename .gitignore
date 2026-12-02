@@ -1,0 +1,28 @@
+
+# Generated deployment files
+dist/
+config.js
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local satellite catalogue backups
+satellites.json
+catalogue.json
+
+# Personal collection backups
+satsearch-collection.json
+
+# Editor files
+.vscode/
+.DS_Store
+Thumbs.db

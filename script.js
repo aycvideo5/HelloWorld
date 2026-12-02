@@ -2,9 +2,10 @@
 "use strict";
 
 // SATSEARCH V0.4
-// LIVE KEEPTRACK API INTEGRATION
+// DIRECT KEEPTRACK API INTEGRATION
 
 const API_URL = "https://api.keeptrack.space/v4/sats/brief";
+const PAGE_SIZE = 48;
 
 const $ = id => document.getElementById(id);
 
@@ -48,8 +49,6 @@ let daily = null;
 let lastDay = -1;
 let current = null;
 let activePage = "overview";
-
-const PAGE_SIZE = 48;
 
 const pages = {
     search: 1,
@@ -311,19 +310,15 @@ function formatId(id) {
 // KEEPTRACK API
 
 function getApiKey() {
-    let apiKey = sessionStorage.getItem(
-        "keeptrack.apiKey"
-    );
+    const apiKey =
+        window.SATSEARCH_CONFIG?.apiKey;
 
-    if (!apiKey) {
-        apiKey = prompt(
-            "Enter your KeepTrack API key:"
-        );
-    }
-
-    if (!apiKey || !apiKey.trim()) {
+    if (
+        typeof apiKey !== "string" ||
+        !apiKey.trim()
+    ) {
         throw new Error(
-            "A KeepTrack API key is required."
+            "KeepTrack API configuration is missing."
         );
     }
 
@@ -339,13 +334,18 @@ async function fetchCatalogue() {
     $("connection").textContent =
         "Connecting...";
 
+    // One API GET request per page load.
+
     const response = await fetch(API_URL, {
         method: "GET",
+
         headers: {
             "Accept": "application/json",
             "X-API-Key": apiKey
         },
+
         cache: "no-store",
+
         signal: AbortSignal.timeout(90000)
     });
 
@@ -354,16 +354,19 @@ async function fetchCatalogue() {
         response.status
     );
 
-    if (
-        response.status === 401 ||
-        response.status === 403
-    ) {
-        sessionStorage.removeItem(
-            "keeptrack.apiKey"
-        );
-    }
-
     if (!response.ok) {
+        if (response.status === 401) {
+            throw new Error(
+                "Invalid KeepTrack API key."
+            );
+        }
+
+        if (response.status === 403) {
+            throw new Error(
+                "KeepTrack API access denied."
+            );
+        }
+
         if (response.status === 429) {
             throw new Error(
                 "KeepTrack API rate limit reached."
@@ -405,7 +408,6 @@ async function fetchCatalogue() {
         }
 
         const sat = { ...record };
-
         const id = idOf(sat);
 
         if (!id) {
@@ -428,11 +430,15 @@ async function fetchCatalogue() {
         byId.set(id, sat);
     }
 
+    const collator = new Intl.Collator(
+        "en",
+        { numeric: true }
+    );
+
     objects = [...byId.values()].sort(
-        (a, b) => idOf(a).localeCompare(
-            idOf(b),
-            "en",
-            { numeric: true }
+        (a, b) => collator.compare(
+            idOf(a),
+            idOf(b)
         )
     );
 
@@ -441,11 +447,6 @@ async function fetchCatalogue() {
             "No valid objects found in API response."
         );
     }
-
-    sessionStorage.setItem(
-        "keeptrack.apiKey",
-        apiKey
-    );
 
     console.log("KeepTrack API connected");
     console.log("Received records:", data.length);
@@ -1001,13 +1002,16 @@ function updateDaily() {
     $("claim-daily").disabled =
         !daily || collected;
 
-    $("claim-daily").textContent =
-        collected
-            ? "Daily card collected ✓"
-            : "Collect daily card";
+    $("claim-daily").textContent = collected
+        ? "Daily card collected ✓"
+        : "Collect daily card";
 }
 
 $("claim-daily").onclick = () => {
+    if (!catalogueReady) {
+        return;
+    }
+
     const day = dayNumber();
 
     updateDaily();
@@ -1927,12 +1931,10 @@ async function init() {
     }
 
     try {
-        // LOAD LIVE KEEPTRACK CATALOGUE
-        // NO LOCAL SATELLITES.JSON REQUEST
+        // LIVE KEEPTRACK API
+        // NO STATIC SATELLITE CATALOGUE
 
         await fetchCatalogue();
-
-        // CACHE SEARCH DATA
 
         for (const sat of objects) {
             const id = idOf(sat);
@@ -1989,9 +1991,6 @@ async function init() {
             1000
         );
 
-        // LOAD OPTIONAL IMAGES WITHOUT BLOCKING
-        // THE MAIN CATALOGUE
-
         loadImages().then(() => {
             if (daily) {
                 $("daily-object").replaceChildren(
@@ -2029,7 +2028,7 @@ async function init() {
 
         console.error(
             "SatSearch API error:",
-            error
+            error.message
         );
     }
 }

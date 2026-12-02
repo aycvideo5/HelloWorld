@@ -5,11 +5,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SatSearch — Mission Control</title>
+
     <link rel="stylesheet" href="./style.css?v=4-stability1">
 </head>
+
 <body>
 
 <aside class="sidebar" id="sidebar">
+
     <div class="brand">
         <div class="logo">◎</div>
         <div>
@@ -19,6 +22,7 @@
     </div>
 
     <nav>
+
         <p class="nav-label">DISCOVER</p>
 
         <button data-page="overview" class="nav active">
@@ -64,38 +68,63 @@
         <button data-page="settings" class="nav">
             ⚙ <span>Settings</span>
         </button>
+
     </nav>
 
     <div class="sidebar-footer">
         <span class="status-dot"></span>
-        <span id="connection">Loading catalogue</span>
+        <span id="connection">Connecting to API</span>
         <small>SatSearch V0.4</small>
     </div>
+
 </aside>
 
 <main class="main">
 
     <header class="topbar">
         <div class="topbar-left">
-            <button id="menu-toggle"
+
+            <button
+                id="menu-toggle"
                 aria-expanded="false"
-                aria-label="Toggle navigation">☰</button>
+                aria-label="Toggle navigation">
+                ☰
+            </button>
+
             <span id="page-title">Overview</span>
+
         </div>
+
         <span class="tag">V0.4</span>
     </header>
 
-    <p id="status" role="status">Loading catalogue...</p>
+    <p id="status" role="status">
+        Connecting to KeepTrack API...
+    </p>
 
     <!-- OVERVIEW -->
 
     <section class="page active" id="overview">
+
         <div class="hero">
+
             <div>
-                <p class="eyebrow">YOUR JOURNEY BEYOND EARTH</p>
-                <h1>Welcome, <em>Explorer.</em></h1>
-                <p>Discover real space objects and build your orbital collection.</p>
-                <button data-go="roulette">Start exploring →</button>
+                <p class="eyebrow">
+                    YOUR JOURNEY BEYOND EARTH
+                </p>
+
+                <h1>
+                    Welcome, <em>Explorer.</em>
+                </h1>
+
+                <p>
+                    Discover real space objects
+                    and build your orbital collection.
+                </p>
+
+                <button data-go="roulette">
+                    Start exploring →
+                </button>
             </div>
 
             <div class="orbital-art">
@@ -104,9 +133,11 @@
                 <div class="orbit ring2"></div>
                 <div class="orbit ring3"></div>
             </div>
+
         </div>
 
         <div class="stats-grid">
+
             <div class="panel stat">
                 <small>CATALOGUE</small>
                 <strong id="total">—</strong>
@@ -130,40 +161,69 @@
                 <strong id="completion">0%</strong>
                 <p>Catalogue collected</p>
             </div>
+
         </div>
 
         <div class="two-columns">
+
             <div class="panel">
-                <p class="eyebrow">TODAY'S FEATURE</p>
+
+                <p class="eyebrow">
+                    TODAY'S FEATURE
+                </p>
+
                 <h2>Daily Object</h2>
+
                 <div id="overview-daily"></div>
-                <button class="secondary" data-go="daily">
+
+                <button
+                    class="secondary"
+                    data-go="daily">
                     View daily object
                 </button>
+
             </div>
 
             <div class="panel">
-                <p class="eyebrow">YOUR PROGRESS</p>
+
+                <p class="eyebrow">
+                    YOUR PROGRESS
+                </p>
+
                 <h2>Recent discoveries</h2>
+
                 <div id="recent"></div>
-                <button class="secondary" data-go="inventory">
+
+                <button
+                    class="secondary"
+                    data-go="inventory">
                     Open inventory
                 </button>
+
             </div>
+
         </div>
+
     </section>
 
     <!-- ROULETTE -->
 
     <section class="page" id="roulette">
+
         <div class="page-heading">
             <p class="eyebrow">RANDOM DISCOVERY</p>
             <h1>Satellite Roulette</h1>
-            <p>Discover an object and unlock its collectible card.</p>
+            <p>
+                Discover an object and unlock
+                its collectible card.
+            </p>
         </div>
 
         <div class="panel roulette-panel">
-            <label for="roulette-filter">Object type</label>
+
+            <label for="roulette-filter">
+                Object type
+            </label>
 
             <select id="roulette-filter">
                 <option value="all">All objects</option>
@@ -174,87 +234,153 @@
             </select>
 
             <div id="result" class="discovery-result">
+
                 <div class="empty-icon">◎</div>
+
                 <h2>Ready to discover?</h2>
+
                 <p>Your next discovery is waiting.</p>
+
             </div>
 
             <button id="discover" disabled>
                 Discover object ⤨
             </button>
 
-            <p id="discovery-message" role="status"></p>
+            <p
+                id="discovery-message"
+                role="status">
+            </p>
+
         </div>
 
         <div class="panel">
+
             <h2>Catalogue rarities</h2>
-            <p>Rarity is a fixed collectible classification based on object characteristics.</p>
+
+            <p>
+                Rarity is a fixed collectible classification
+                based on object characteristics.
+            </p>
+
             <div id="rarity-legend"></div>
+
         </div>
+
     </section>
 
     <!-- DAILY OBJECT -->
 
     <section class="page" id="daily">
+
         <div class="page-heading">
+
             <p class="eyebrow">DAILY FEATURE</p>
+
             <h1>Space Object of the Day</h1>
+
             <p>A different object every UTC day.</p>
+
         </div>
 
         <div class="panel daily-panel">
+
             <p id="countdown"></p>
-            <div id="daily-object">Loading...</div>
+
+            <div id="daily-object">
+                Loading...
+            </div>
+
             <button id="claim-daily" disabled>
                 Collect daily card
             </button>
+
         </div>
+
     </section>
 
     <!-- EXPLORER -->
 
     <section class="page" id="explorer">
+
         <div class="page-heading">
             <p class="eyebrow">SPACE CATALOGUE</p>
             <h1>Explorer</h1>
-            <p>Browse real space objects without unlocking their cards.</p>
+            <p>
+                Browse real space objects without
+                unlocking their cards.
+            </p>
         </div>
 
         <div class="panel filters">
-            <input id="search" type="search"
+
+            <input
+                id="search"
+                type="search"
+                aria-label="Search catalogue"
                 placeholder="Search name, country or NORAD ID">
 
-            <select id="search-type">
+            <select
+                id="search-type"
+                aria-label="Object type">
+
                 <option value="all">All types</option>
                 <option value="1">Satellites</option>
                 <option value="2">Rocket bodies</option>
                 <option value="3">Debris</option>
-                <option value="other">Other</option>
+                <option value="other">Other objects</option>
+
             </select>
 
-            <select id="search-rarity">
+            <select
+                id="search-rarity"
+                aria-label="Rarity">
+
                 <option value="all">All rarities</option>
+
             </select>
 
-            <input id="search-year" type="number"
-                placeholder="Launch year" min="1957">
+            <input
+                id="search-year"
+                type="number"
+                aria-label="Launch year"
+                placeholder="Launch year"
+                min="1957">
+
         </div>
 
         <p id="search-count"></p>
-        <div class="card-grid" id="search-results"></div>
-        <div id="search-pagination" class="pagination"></div>
+
+        <div
+            class="card-grid"
+            id="search-results">
+        </div>
+
+        <div
+            id="search-pagination"
+            class="pagination">
+        </div>
+
     </section>
 
     <!-- STATISTICS -->
 
     <section class="page" id="statistics">
+
         <div class="page-heading">
+
             <p class="eyebrow">CATALOGUE ANALYTICS</p>
+
             <h1>Statistics</h1>
-            <p>Explore the numbers behind the catalogue.</p>
+
+            <p>
+                Explore the numbers behind the catalogue.
+            </p>
+
         </div>
 
         <div class="two-columns">
+
             <div class="panel">
                 <h2>Object types</h2>
                 <div id="type-stats"></div>
@@ -274,120 +400,256 @@
                 <h2>Launch decades</h2>
                 <div id="decade-stats"></div>
             </div>
+
         </div>
+
     </section>
 
     <!-- INVENTORY -->
 
     <section class="page" id="inventory">
+
         <div class="page-heading">
+
             <p class="eyebrow">ORBITAL COLLECTION</p>
+
             <h1>Inventory</h1>
+
             <p>Every card you have discovered.</p>
+
         </div>
 
         <div class="panel">
+
             <div class="collection-progress">
-                <span id="inventory-progress">0 objects collected</span>
-                <span id="inventory-percent">0%</span>
+
+                <span id="inventory-progress">
+                    0 objects collected
+                </span>
+
+                <span id="inventory-percent">
+                    0%
+                </span>
+
             </div>
 
             <div class="progress-track">
                 <div id="progress-fill"></div>
             </div>
+
         </div>
 
         <div class="panel filters">
-            <input id="inventory-search" type="search"
+
+            <input
+                id="inventory-search"
+                type="search"
+                aria-label="Search inventory"
                 placeholder="Search your inventory">
 
-            <select id="inventory-rarity">
-                <option value="all">All rarities</option>
+            <select
+                id="inventory-rarity"
+                aria-label="Inventory rarity">
+
+                <option value="all">
+                    All rarities
+                </option>
+
             </select>
 
-            <select id="inventory-sort">
-                <option value="recent">Recently discovered</option>
-                <option value="rarity">Highest rarity</option>
-                <option value="name">Name A–Z</option>
-                <option value="oldest">Oldest launch</option>
+            <select
+                id="inventory-sort"
+                aria-label="Sort inventory">
+
+                <option value="recent">
+                    Recently discovered
+                </option>
+
+                <option value="rarity">
+                    Highest rarity
+                </option>
+
+                <option value="name">
+                    Name A–Z
+                </option>
+
+                <option value="oldest">
+                    Oldest launch
+                </option>
+
             </select>
+
         </div>
 
-        <div id="inventory-grid" class="card-grid"></div>
-        <div id="inventory-pagination" class="pagination"></div>
+        <div
+            id="inventory-grid"
+            class="card-grid">
+        </div>
+
+        <div
+            id="inventory-pagination"
+            class="pagination">
+        </div>
+
     </section>
 
     <!-- FAVOURITES -->
 
     <section class="page" id="favorites">
+
         <div class="page-heading">
+
             <p class="eyebrow">SAVED OBJECTS</p>
+
             <h1>Favourites</h1>
-            <p>Keep your favourite space objects close.</p>
+
+            <p>
+                Keep your favourite space objects close.
+            </p>
+
         </div>
 
-        <div id="favorites-grid" class="card-grid"></div>
-        <div id="favorites-pagination" class="pagination"></div>
+        <div
+            id="favorites-grid"
+            class="card-grid">
+        </div>
+
+        <div
+            id="favorites-pagination"
+            class="pagination">
+        </div>
+
     </section>
 
     <!-- HISTORY -->
 
     <section class="page" id="history">
+
         <div class="page-heading">
+
             <p class="eyebrow">YOUR JOURNEY</p>
+
             <h1>Discovery History</h1>
+
             <p>Revisit your previous discoveries.</p>
+
         </div>
-        <div id="history-list" class="panel"></div>
+
+        <div
+            id="history-list"
+            class="panel">
+        </div>
+
     </section>
 
     <!-- ACHIEVEMENTS -->
 
     <section class="page" id="achievements">
+
         <div class="page-heading">
+
             <p class="eyebrow">EXPLORATION MILESTONES</p>
+
             <h1>Achievements</h1>
-            <p>Milestones unlocked through your discoveries.</p>
+
+            <p>
+                Milestones unlocked through your discoveries.
+            </p>
+
         </div>
-        <div id="achievement-grid" class="card-grid"></div>
+
+        <div
+            id="achievement-grid"
+            class="card-grid">
+        </div>
+
     </section>
 
     <!-- SETTINGS -->
 
     <section class="page" id="settings">
+
         <div class="page-heading">
+
             <h1>Settings</h1>
+
             <p>Manage your local collection data.</p>
+
         </div>
 
         <div class="panel">
+
             <h2>Collection backup</h2>
-            <p>Export your inventory, favourites and discovery history.</p>
 
-            <button id="export-data">Export collection</button>
+            <p>
+                Export your inventory,
+                favourites and discovery history.
+            </p>
 
-            <label for="import-data">Import collection backup</label>
-            <input id="import-data" type="file" accept=".json">
+            <button id="export-data">
+                Export collection
+            </button>
 
-            <p>Your collection is stored locally in this browser.</p>
+            <label for="import-data">
+                Import collection backup
+            </label>
+
+            <input
+                id="import-data"
+                type="file"
+                accept=".json"
+                disabled>
+
+            <p>
+                Your collection is stored locally
+                in this browser.
+            </p>
+
         </div>
 
         <div class="panel">
+
             <h2>About SatSearch</h2>
+
             <p>Version 0.4 — Mission Control</p>
-            <p>Rarity levels are fictional collectible categories, not scientific classifications.</p>
-            <p>The catalogue is retrieved directly from the KeepTrack API. Orbital data may not represent real-time positions.</p>
+
+            <p>
+                Rarity levels are fictional collectible
+                categories, not scientific classifications.
+            </p>
+
+            <p>
+                Satellite catalogue data is retrieved
+                directly from the KeepTrack V4 API
+                each time the website loads.
+            </p>
+
+            <p>
+                Orbital data may not represent
+                real-time spacecraft positions.
+            </p>
+
         </div>
+
     </section>
 
     <footer>
+
         Satellite data provided by
-        <a href="https://keeptrack.space">KeepTrack</a>.
+
+        <a href="https://keeptrack.space">
+            KeepTrack
+        </a>.
+
         Licensed under
+
         <a href="https://creativecommons.org/licenses/by-nc/4.0/">
             CC BY-NC 4.0
         </a>.
-        Data filtered and formatted for noncommercial educational use.
+
+        Data filtered and formatted for
+        noncommercial educational use.
+
     </footer>
 
 </main>
@@ -395,11 +657,24 @@
 <!-- OBJECT INSPECTION -->
 
 <dialog id="object-modal">
-    <button id="close-modal" class="secondary">Close ×</button>
+
+    <button
+        id="close-modal"
+        class="secondary">
+        Close ×
+    </button>
+
     <div id="modal-content"></div>
+
 </dialog>
 
-<script src="./script.js?v=4-api1"></script>
+<!-- GENERATED API CONFIGURATION -->
+
+<script src="./config.js"></script>
+
+<!-- SATSEARCH APPLICATION -->
+
+<script src="./script.js?v=4-api2"></script>
 
 </body>
 </html>

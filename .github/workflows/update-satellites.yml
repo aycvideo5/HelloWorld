@@ -1,14 +1,24 @@
 
-name: SatSearch API Integration
+name: SatSearch Deployment
 
 on:
   workflow_dispatch:
 
+  push:
+    branches:
+      - main
+
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: satsearch-pages
+  cancel-in-progress: false
 
 jobs:
-  api-test:
+  build:
     runs-on: ubuntu-latest
 
     steps:
@@ -20,7 +30,86 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Run SatSearch API test
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare website
+        run: |
+          mkdir -p dist
+
+          cp index.html dist/
+          cp style.css dist/
+          cp script.js dist/
+
+          if [ -f images.json ]; then
+            cp images.json dist/
+          fi
+
+          touch dist/.nojekyll
+
+      - name: Generate browser API configuration
         env:
-          KEEPTRACK_API_KEY: ${{ secrets.KEEPTRACK_API_KEY }}
-        run: node api.js
+          PUBLIC_API_KEY: ${{ secrets.KEEPTRACK_API_KEY }}
+        run: |
+          node <<'NODE'
+
+          const fs = require("node:fs");
+
+          const apiKey = process.env.PUBLIC_API_KEY?.trim();
+
+          if (!apiKey) {
+              console.error(
+                  "Missing provider-approved browser API key."
+              );
+
+              process.exit(1);
+          }
+
+          const config = {
+              apiKey: apiKey
+          };
+
+          const source =
+              "window.SATSEARCH_CONFIG = " +
+              JSON.stringify(config) +
+              ";\n";
+
+          fs.writeFileSync(
+              "dist/config.js",
+              source,
+              "utf8"
+          );
+
+          console.log(
+              "Browser API configuration generated."
+          );
+
+          NODE
+
+      - name: Validate deployment
+        run: |
+          test -s dist/index.html
+          test -s dist/style.css
+          test -s dist/script.js
+          test -s dist/config.js
+
+          echo "SatSearch deployment ready."
+          echo "No satellite catalogue JSON generated."
+
+      - name: Upload deployment artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy SatSearch
+        id: deployment
+        uses: actions/deploy-pages@v4
