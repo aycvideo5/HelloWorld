@@ -2,7 +2,9 @@
 "use strict";
 
 // SATSEARCH V0.4
-// PERFORMANCE & STABILITY UPDATE
+// LIVE KEEPTRACK API INTEGRATION
+
+const API_URL = "https://api.keeptrack.space/v4/sats/brief";
 
 const $ = id => document.getElementById(id);
 
@@ -46,8 +48,6 @@ let daily = null;
 let lastDay = -1;
 let current = null;
 let activePage = "overview";
-
-// PERFORMANCE CONFIGURATION
 
 const PAGE_SIZE = 48;
 
@@ -100,7 +100,11 @@ function normalizeList(list) {
 function cleanInventory(data) {
     const clean = Object.create(null);
 
-    if (!data || typeof data !== "object") {
+    if (
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data)
+    ) {
         return clean;
     }
 
@@ -110,7 +114,8 @@ function cleanInventory(data) {
         if (
             !id ||
             !record ||
-            typeof record !== "object"
+            typeof record !== "object" ||
+            Array.isArray(record)
         ) {
             continue;
         }
@@ -156,7 +161,7 @@ let count = Math.max(
     Math.floor(Number(load("count", 0)) || 0)
 );
 
-// MIGRATE V0.3 DISCOVERIES
+// MIGRATE OLDER COLLECTIONS
 
 for (const id of normalizeList(load("seen", []))) {
     if (!inventory[id]) {
@@ -303,6 +308,159 @@ function formatId(id) {
         : id;
 }
 
+// KEEPTRACK API
+
+function getApiKey() {
+    let apiKey = sessionStorage.getItem(
+        "keeptrack.apiKey"
+    );
+
+    if (!apiKey) {
+        apiKey = prompt(
+            "Enter your KeepTrack API key:"
+        );
+    }
+
+    if (!apiKey || !apiKey.trim()) {
+        throw new Error(
+            "A KeepTrack API key is required."
+        );
+    }
+
+    return apiKey.trim();
+}
+
+async function fetchCatalogue() {
+    const apiKey = getApiKey();
+
+    $("status").textContent =
+        "Connecting to KeepTrack API...";
+
+    $("connection").textContent =
+        "Connecting...";
+
+    const response = await fetch(API_URL, {
+        method: "GET",
+        headers: {
+            "Accept": "application/json",
+            "X-API-Key": apiKey
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(90000)
+    });
+
+    console.log(
+        "KeepTrack HTTP status:",
+        response.status
+    );
+
+    if (
+        response.status === 401 ||
+        response.status === 403
+    ) {
+        sessionStorage.removeItem(
+            "keeptrack.apiKey"
+        );
+    }
+
+    if (!response.ok) {
+        if (response.status === 429) {
+            throw new Error(
+                "KeepTrack API rate limit reached."
+            );
+        }
+
+        throw new Error(
+            "KeepTrack API HTTP " + response.status
+        );
+    }
+
+    $("status").textContent =
+        "Processing satellite catalogue...";
+
+    const data = await response.json();
+
+    if (
+        !Array.isArray(data) ||
+        data.length === 0
+    ) {
+        throw new Error(
+            "Invalid API catalogue response."
+        );
+    }
+
+    byId.clear();
+
+    let skipped = 0;
+    let unnamed = 0;
+
+    for (const record of data) {
+        if (
+            !record ||
+            typeof record !== "object" ||
+            Array.isArray(record)
+        ) {
+            skipped++;
+            continue;
+        }
+
+        const sat = { ...record };
+
+        const id = idOf(sat);
+
+        if (!id) {
+            skipped++;
+            continue;
+        }
+
+        if (
+            typeof sat.name !== "string" ||
+            !sat.name.trim()
+        ) {
+            sat.name =
+                "Unknown object #" + formatId(id);
+
+            unnamed++;
+        } else {
+            sat.name = sat.name.trim();
+        }
+
+        byId.set(id, sat);
+    }
+
+    objects = [...byId.values()].sort(
+        (a, b) => idOf(a).localeCompare(
+            idOf(b),
+            "en",
+            { numeric: true }
+        )
+    );
+
+    if (!objects.length) {
+        throw new Error(
+            "No valid objects found in API response."
+        );
+    }
+
+    sessionStorage.setItem(
+        "keeptrack.apiKey",
+        apiKey
+    );
+
+    console.log("KeepTrack API connected");
+    console.log("Received records:", data.length);
+    console.log("Unique objects:", objects.length);
+    console.log("Unnamed objects:", unnamed);
+    console.log("Skipped records:", skipped);
+
+    console.log(
+        "Duplicate IDs:",
+        data.length - skipped - objects.length
+    );
+
+    return objects;
+}
+
 // RARITY SYSTEM
 
 function rarityOf(sat) {
@@ -313,7 +471,7 @@ function rarityOf(sat) {
     const id = idOf(sat);
     const year = yearOf(sat);
 
-    if (SPECIAL[id]) {
+    if (Object.hasOwn(SPECIAL, id)) {
         return SPECIAL[id];
     }
 
@@ -400,7 +558,9 @@ function navigate(page) {
                 $("page-title").textContent =
                     button.querySelector("span").textContent;
             } else {
-                button.removeAttribute("aria-current");
+                button.removeAttribute(
+                    "aria-current"
+                );
             }
         }
     );
@@ -418,7 +578,7 @@ function navigate(page) {
 
     window.scrollTo(0, 0);
 
-    if (objects.length) {
+    if (catalogueReady) {
         renderPage();
     }
 }
@@ -509,7 +669,9 @@ function makeCard(sat) {
 
         art.append(img);
     } else {
-        art.append(el("span", symbol));
+        art.append(
+            el("span", symbol)
+        );
     }
 
     card.append(
@@ -632,7 +794,9 @@ function showCards(target, satellites) {
         document.createDocumentFragment();
 
     for (const sat of satellites) {
-        fragment.append(makeCard(sat));
+        fragment.append(
+            makeCard(sat)
+        );
     }
 
     target.append(fragment);
@@ -678,7 +842,14 @@ function inspectObject(sat) {
 
         box.append(
             el("small", key),
-            el("strong", value ?? "Unknown")
+            el(
+                "strong",
+                value === undefined ||
+                value === null ||
+                value === ""
+                    ? "Unknown"
+                    : value
+            )
         );
 
         grid.append(box);
@@ -740,6 +911,10 @@ function matchesType(sat, filter) {
 }
 
 $("discover").onclick = () => {
+    if (!catalogueReady) {
+        return;
+    }
+
     const filter = $("roulette-filter").value;
 
     let pool = objects.filter(
@@ -826,9 +1001,10 @@ function updateDaily() {
     $("claim-daily").disabled =
         !daily || collected;
 
-    $("claim-daily").textContent = collected
-        ? "Daily card collected ✓"
-        : "Collect daily card";
+    $("claim-daily").textContent =
+        collected
+            ? "Daily card collected ✓"
+            : "Collect daily card";
 }
 
 $("claim-daily").onclick = () => {
@@ -848,6 +1024,10 @@ $("claim-daily").onclick = () => {
         makeCard(daily)
     );
 
+    $("overview-daily").replaceChildren(
+        makeCard(daily)
+    );
+
     updateDaily();
 
     if (activePage === "overview") {
@@ -855,7 +1035,7 @@ $("claim-daily").onclick = () => {
     }
 };
 
-// OPTIMIZED SEARCH
+// SEARCH
 
 function matchesSearch(sat, query) {
     if (metadata.has(sat)) {
@@ -902,7 +1082,8 @@ function paginate(
 
     const page = pages[key];
 
-    const start = (page - 1) * PAGE_SIZE;
+    const start =
+        (page - 1) * PAGE_SIZE;
 
     showCards(
         $(target),
@@ -973,9 +1154,15 @@ function paginate(
     );
 
     input.onchange = () => {
-        if (Number.isFinite(input.valueAsNumber)) {
+        if (
+            Number.isFinite(
+                input.valueAsNumber
+            )
+        ) {
             go(
-                Math.floor(input.valueAsNumber)
+                Math.floor(
+                    input.valueAsNumber
+                )
             );
         }
     };
@@ -1006,9 +1193,14 @@ function renderSearch() {
     const query =
         $("search").value.trim().toLowerCase();
 
-    const type = $("search-type").value;
-    const rarity = $("search-rarity").value;
-    const year = $("search-year").value;
+    const type =
+        $("search-type").value;
+
+    const rarity =
+        $("search-rarity").value;
+
+    const year =
+        $("search-year").value;
 
     const matches = objects.filter(sat => {
         return (
@@ -1049,9 +1241,13 @@ for (const id of [
         clearTimeout(searchTimer);
 
         searchTimer = setTimeout(() => {
-            pages.search = 1;
+            if (!catalogueReady) {
+                return;
+            }
 
+            pages.search = 1;
             renderSearch();
+
         }, 150);
     });
 }
@@ -1072,8 +1268,11 @@ function renderInventory() {
             .trim()
             .toLowerCase();
 
-    const rarity = $("inventory-rarity").value;
-    const sort = $("inventory-sort").value;
+    const rarity =
+        $("inventory-rarity").value;
+
+    const sort =
+        $("inventory-sort").value;
 
     const owned = ownedObjects();
 
@@ -1094,7 +1293,9 @@ function renderInventory() {
         }
 
         if (sort === "name") {
-            return a.name.localeCompare(b.name);
+            return a.name.localeCompare(
+                b.name
+            );
         }
 
         if (sort === "oldest") {
@@ -1139,9 +1340,13 @@ for (const id of [
         clearTimeout(inventoryTimer);
 
         inventoryTimer = setTimeout(() => {
-            pages.inventory = 1;
+            if (!catalogueReady) {
+                return;
+            }
 
+            pages.inventory = 1;
             renderInventory();
+
         }, 150);
     });
 }
@@ -1166,7 +1371,11 @@ function renderFavorites() {
 function renderList(target, ids) {
     target.replaceChildren();
 
-    if (!ids.length) {
+    const valid = ids.filter(
+        id => byId.has(id)
+    );
+
+    if (!valid.length) {
         target.append(
             el("p", "No discoveries yet.")
         );
@@ -1174,12 +1383,8 @@ function renderList(target, ids) {
         return;
     }
 
-    for (const id of ids) {
+    for (const id of valid) {
         const sat = byId.get(id);
-
-        if (!sat) {
-            continue;
-        }
 
         const row = el(
             "div",
@@ -1278,7 +1483,8 @@ function chart(
             value / max * 100 + "%";
 
         if (useRarityColors) {
-            fill.style.background = COLORS[name];
+            fill.style.background =
+                COLORS[name];
         }
 
         track.append(fill);
@@ -1310,8 +1516,6 @@ function renderStatistics() {
         return;
     }
 
-    statisticsReady = true;
-
     chart(
         $("type-stats"),
         groupBy(typeOf)
@@ -1340,10 +1544,13 @@ function renderStatistics() {
             return year
                 ? Math.floor(year / 10) * 10 + "s"
                 : "Unknown";
+
         }).sort(
             (a, b) => a[0].localeCompare(b[0])
         )
     );
+
+    statisticsReady = true;
 }
 
 // ACHIEVEMENTS
@@ -1378,7 +1585,6 @@ function renderAchievements() {
             text: "Discover an object from the 1950s",
             done: owned.some(sat => {
                 const year = yearOf(sat);
-
                 return year && year < 1960;
             })
         },
@@ -1447,7 +1653,8 @@ function renderAchievements() {
 // DASHBOARD
 
 function updateStats() {
-    const unique = ownedObjects().length;
+    const unique =
+        ownedObjects().length;
 
     const percent = objects.length
         ? unique / objects.length * 100
@@ -1557,7 +1764,8 @@ $("export-data").onclick = () => {
 
     link.href = url;
 
-    link.download = "satsearch-collection.json";
+    link.download =
+        "satsearch-collection.json";
 
     link.click();
 
@@ -1600,37 +1808,37 @@ $("import-data").onchange = async event => {
             return;
         }
 
-        const cleaned = cleanInventory(
+        inventory = cleanInventory(
             data.inventory
         );
 
-        const removed = Object.keys(cleaned)
-            .filter(id => !byId.has(id));
-
-        for (const id of removed) {
-            delete cleaned[id];
-        }
-
-        inventory = cleaned;
-
         ownedCache = null;
 
-        favorites = normalizeList(data.favorites)
-            .filter(id => byId.has(id));
+        const unavailable = Object.keys(inventory)
+            .filter(id => !byId.has(id))
+            .length;
 
-        history = normalizeList(data.history)
+        favorites = normalizeList(
+            data.favorites
+        );
+
+        history = normalizeList(
+            data.history
+        )
             .filter(id => inventory[id])
             .slice(0, 100);
 
         pages.inventory = 1;
         pages.favorites = 1;
 
-        claimed = array(data.claimed).filter(
-            value =>
-                Number.isInteger(value) &&
-                value >= 0 &&
-                value <= dayNumber()
-        );
+        claimed = [...new Set(
+            array(data.claimed).filter(
+                value =>
+                    Number.isInteger(value) &&
+                    value >= 0 &&
+                    value <= dayNumber()
+            )
+        )];
 
         count = Object.values(inventory).reduce(
             (sum, record) => sum + record.copies,
@@ -1650,9 +1858,10 @@ $("import-data").onchange = async event => {
         renderPage();
 
         alert(
-            `Collection imported. ` +
-            `${removed.length} unknown catalogue IDs skipped. ` +
-            `Discovery count recalculated from copies.`
+            "Collection imported successfully.\n" +
+            unavailable +
+            " objects are currently unavailable " +
+            "in the live catalogue but remain saved."
         );
 
     } catch (error) {
@@ -1664,10 +1873,38 @@ $("import-data").onchange = async event => {
     }
 };
 
+// OPTIONAL IMAGE CATALOGUE
+
+async function loadImages() {
+    try {
+        const response = await fetch(
+            "images.json"
+        );
+
+        if (response.ok) {
+            const data = await response.json();
+
+            if (
+                data &&
+                typeof data === "object" &&
+                !Array.isArray(data)
+            ) {
+                images = data;
+            }
+        }
+    } catch {
+        images = {};
+    }
+}
+
 // INITIALIZATION
 
 async function init() {
     $("status").classList.add("loading");
+
+    $("discover").disabled = true;
+    $("claim-daily").disabled = true;
+    $("import-data").disabled = true;
 
     navigate(
         location.hash.slice(1) || "overview"
@@ -1690,57 +1927,12 @@ async function init() {
     }
 
     try {
-        const response = await fetch(
-            "satellites.json"
-        );
+        // LOAD LIVE KEEPTRACK CATALOGUE
+        // NO LOCAL SATELLITES.JSON REQUEST
 
-        if (!response.ok) {
-            throw new Error(
-                "Catalogue HTTP " + response.status
-            );
-        }
+        await fetchCatalogue();
 
-        const data = await response.json();
-
-        if (!Array.isArray(data)) {
-            throw new Error(
-                "Invalid catalogue"
-            );
-        }
-
-        // REMOVE DUPLICATE CATALOGUE IDS
-
-        for (const sat of data) {
-            if (!sat || !sat.name) {
-                continue;
-            }
-
-            const id = idOf(sat);
-
-            if (!id) {
-                continue;
-            }
-
-            byId.set(id, sat);
-        }
-
-        objects = [...byId.values()].sort(
-            (a, b) => idOf(a).localeCompare(
-                idOf(b),
-                "en",
-                {
-                    numeric: true
-                }
-            )
-        );
-
-        if (!objects.length) {
-            throw new Error(
-                "Empty catalogue"
-            );
-        }
-
-        // CACHE SEARCH DATA, YEARS AND RARITIES
+        // CACHE SEARCH DATA
 
         for (const sat of objects) {
             const id = idOf(sat);
@@ -1765,44 +1957,28 @@ async function init() {
         }
 
         ownedCache = null;
-
-        // OPTIONAL IMAGE CATALOGUE
-
-        try {
-            const response = await fetch(
-                "images.json"
-            );
-
-            if (response.ok) {
-                images =
-                    await response.json() || {};
-            }
-
-        } catch {
-            images = {};
-        }
+        rarityCache = null;
+        statisticsReady = false;
 
         catalogueReady = true;
 
         $("import-data").disabled = false;
+        $("discover").disabled = false;
 
         $("status").classList.remove("loading");
 
-        $("discover").disabled = false;
-
         $("connection").textContent =
-            "Catalogue ready";
+            "KeepTrack API connected";
 
         $("status").textContent =
-            "Catalogue snapshot loaded successfully";
+            `${objects.length.toLocaleString()} ` +
+            "objects loaded from KeepTrack API";
 
         chart(
             $("rarity-legend"),
             rarityCounts(),
             true
         );
-
-        save();
 
         updateStats();
         updateDaily();
@@ -1813,23 +1989,48 @@ async function init() {
             1000
         );
 
+        // LOAD OPTIONAL IMAGES WITHOUT BLOCKING
+        // THE MAIN CATALOGUE
+
+        loadImages().then(() => {
+            if (daily) {
+                $("daily-object").replaceChildren(
+                    makeCard(daily)
+                );
+
+                $("overview-daily").replaceChildren(
+                    makeCard(daily)
+                );
+            }
+
+            renderPage();
+        });
+
     } catch (error) {
+        catalogueReady = false;
+
         $("status").classList.remove("loading");
 
         $("connection").textContent =
-            "Catalogue unavailable";
+            "API unavailable";
 
         $("status").textContent =
-            "Unable to load catalogue: " +
+            "Unable to load KeepTrack API: " +
             error.message;
 
         $("daily-object").textContent =
             "Catalogue unavailable.";
 
         $("result").textContent =
-            "Check satellites.json and refresh.";
+            "Unable to retrieve satellite data.";
 
-        console.error(error);
+        $("discover").disabled = true;
+        $("claim-daily").disabled = true;
+
+        console.error(
+            "SatSearch API error:",
+            error
+        );
     }
 }
 
